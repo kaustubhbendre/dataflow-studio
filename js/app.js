@@ -1065,6 +1065,7 @@
     $("roleSelect").value = newRole;
     logAudit("ROLE_SWITCH", `Switched view access to ${ROLE_LABELS[newRole]}.`, "INFO");
     toast(`Access role: ${ROLE_LABELS[newRole]}`);
+    saveState();
     refreshAll(false);
   }
 
