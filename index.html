@@ -3,12 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="DataFlow Studio — Enterprise Data Pipeline, Quality Profiling, SQL Playground, Lineage & Governance Dashboard running 100% locally in your browser." />
-  <title>DataFlow Studio — Data Management &amp; Workflow Dashboard</title>
+  <meta name="description" content="DataFlow Studio — Enterprise Data Grid, Pipeline DAG, Quality Profiling, SQL Playground, Lineage & Governance Dashboard running 100% locally in your browser." />
+  <title>DataFlow Studio — Data Grid, ETL &amp; Governance Dashboard</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%2306b6d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Cpath d='M16 42h8V26h-8zm12 0h8V18h-8zm12 0h8V32h-8z' fill='%23fff'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
-<body>
+<body data-theme="obsidian">
+  <!-- Ambient Animated Aurora + Drafting-Grid Texture Layer -->
+  <div class="bg-stage" aria-hidden="true">
+    <div class="bg-orb bg-orb-1"></div>
+    <div class="bg-orb bg-orb-2"></div>
+    <div class="bg-orb bg-orb-3"></div>
+    <div class="bg-grid"></div>
+    <div class="bg-noise"></div>
+  </div>
+
   <div class="app">
     <!-- Sidebar -->
     <aside class="sidebar">
@@ -16,7 +28,7 @@
         <div class="brand-icon" aria-hidden="true">DF</div>
         <div>
           <strong>DataFlow Studio</strong>
-          <small>Data &amp; Workflow Ops</small>
+          <small>Data Grid &amp; Workflow Ops</small>
         </div>
       </div>
 
@@ -24,6 +36,11 @@
         <button class="nav-btn active" data-view="overview" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
           <span>Overview</span>
+        </button>
+        <button class="nav-btn" data-view="grid" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+          <span>Data Grid</span>
+          <span class="nav-pill">Edit</span>
         </button>
         <button class="nav-btn" data-view="workflows" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="9" width="6" height="6" rx="1"/><rect x="9" y="3" width="6" height="6" rx="1"/><rect x="9" y="15" width="6" height="6" rx="1"/><rect x="16" y="9" width="6" height="6" rx="1"/><path d="M8 12h1m6-6v3m0 6v3m-6-9h1m5 3h1"/></svg>
@@ -44,12 +61,26 @@
       </nav>
 
       <div class="sidebar-box">
-        <label class="tiny muted" for="roleSelect">ACCESS ROLE (RBAC)</label>
+        <span class="tiny muted">THEME PRESET</span>
+        <div class="theme-swatches" role="group" aria-label="Theme preset">
+          <button class="swatch-btn active" data-set-theme="obsidian" type="button" title="Obsidian Aurora Dark">
+            <span class="swatch-dot swatch-obsidian"></span>Obsidian
+          </button>
+          <button class="swatch-btn" data-set-theme="horizon" type="button" title="Horizon Violet &amp; Teal">
+            <span class="swatch-dot swatch-horizon"></span>Horizon
+          </button>
+          <button class="swatch-btn" data-set-theme="light" type="button" title="Classic Light">
+            <span class="swatch-dot swatch-light"></span>Light
+          </button>
+        </div>
+
+        <label class="tiny muted mt-12" for="roleSelect">ACCESS ROLE (RBAC)</label>
         <select id="roleSelect" aria-label="Select access role">
           <option value="analyst">Analyst (PII Masked)</option>
           <option value="engineer">Data Engineer (Masked)</option>
           <option value="admin">Admin (Full Access)</option>
         </select>
+
         <div class="tiny muted mt-12">
           <span class="dot-live"></span>100% Local Processing
         </div>
@@ -62,7 +93,7 @@
       <header class="topbar">
         <div>
           <h1 id="pageTitle">Executive Overview</h1>
-          <p class="small muted" id="pageSubtitle">Real-time pipeline health, data quality posture, and governed KPI summary.</p>
+          <p class="small muted" id="pageSubtitle">Real-time pipeline health, interactive spreadsheet grid, and governed KPI summary.</p>
         </div>
         <div class="topbar-actions">
           <select id="datasetSelect" aria-label="Select active dataset">
@@ -70,7 +101,7 @@
             <option value="saas">SaaS Revenue &amp; Churn</option>
             <option value="support">IT Ops &amp; SLA Incidents</option>
           </select>
-          <button id="themeToggle" class="btn btn-ghost btn-sm" type="button" title="Toggle light or dark theme">Light Mode</button>
+          <button id="themeToggle" class="btn btn-ghost btn-sm" type="button" title="Cycle Obsidian, Horizon, and Light themes">Theme: Obsidian</button>
           <button id="quickRunBtn" class="btn btn-primary btn-sm" type="button">Run Pipeline</button>
         </div>
       </header>
@@ -109,10 +140,18 @@
               <h2 class="small" style="font-size:1rem;font-weight:700">Live Warehouse Preview</h2>
               <p class="tiny muted" id="previewMeta">Showing first 8 rows &bull; PII columns automatically governed by active role.</p>
             </div>
-            <button class="btn btn-ghost btn-sm" id="jumpToSqlBtn" type="button">Open SQL Playground</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-primary btn-sm" id="jumpToGridBtn" type="button">Open Editable Grid</button>
+              <button class="btn btn-ghost btn-sm" id="jumpToSqlBtn" type="button">SQL Playground</button>
+            </div>
           </div>
           <div class="table-wrap" id="overviewTableWrap"></div>
         </article>
+      </section>
+
+      <!-- VIEW: Interactive Spreadsheet Data Grid (Handsontable-inspired) -->
+      <section id="view-grid" class="view">
+        <article class="card grid-card" id="spreadsheetGridHost"></article>
       </section>
 
       <!-- VIEW: ETL Workflows -->
@@ -148,7 +187,7 @@
             </div>
             <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Upload CSV or JSON file">
               <p style="font-weight:700">Drop a <span class="mono">.csv</span> or <span class="mono">.json</span> file here</p>
-              <p class="tiny muted mt-12">or click to browse — DataFlow Studio will profile columns, run quality rules, and enable SQL queries instantly.</p>
+              <p class="tiny muted mt-12">or click to browse — DataFlow Studio will profile columns, run quality rules, and load it into the editable Data Grid instantly.</p>
               <input type="file" id="fileInput" accept=".csv,.json,text/csv,application/json" class="hidden" />
             </div>
             <p class="tiny muted mt-12" id="uploadStatus">Active source: <span class="mono" id="sourceLabel">postgres_prod.public.orders</span></p>
@@ -174,7 +213,7 @@
           <div class="card-head">
             <div>
               <h2 style="font-size:1rem;font-weight:700">Automated Quality Rules</h2>
-              <p class="tiny muted">Evaluated dynamically on every dataset switch, upload, or deduplication.</p>
+              <p class="tiny muted">Evaluated dynamically on every dataset switch, grid edit, upload, or deduplication.</p>
             </div>
             <button id="qualityDedupeBtn" class="btn btn-emerald btn-sm" type="button">Fix Duplicates</button>
           </div>
@@ -246,7 +285,7 @@
             <div class="card-head">
               <div>
                 <h2 style="font-size:1rem;font-weight:700">Privacy &amp; Role-Based Masking</h2>
-                <p class="tiny muted">Switch roles in the sidebar or below to test live PII redaction across all tables &amp; exports.</p>
+                <p class="tiny muted">Switch roles in the sidebar or below to test live PII redaction across all tables, grids &amp; exports.</p>
               </div>
               <span class="pill pill-info" id="activeRolePill">Role: Analyst</span>
             </div>
@@ -277,7 +316,7 @@
           <div class="card-head">
             <div>
               <h2 style="font-size:1rem;font-weight:700">Immutable Audit Trail</h2>
-              <p class="tiny muted">Chronological log of pipeline executions, quality fixes, role switches, queries, and exports.</p>
+              <p class="tiny muted">Chronological log of cell edits, pipeline executions, quality fixes, role switches, queries, and exports.</p>
             </div>
             <span class="pill pill-indigo" id="auditCountPill">0 events</span>
           </div>
@@ -291,6 +330,7 @@
 
   <script src="js/sample-data.js"></script>
   <script src="js/profiler.js"></script>
+  <script src="js/grid.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

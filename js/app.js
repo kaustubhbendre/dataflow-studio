@@ -10,7 +10,11 @@
   const VIEW_META = {
     overview: {
       title: "Executive Overview",
-      subtitle: "Real-time pipeline health, data quality posture, and governed KPI summary.",
+      subtitle: "Real-time pipeline health, interactive spreadsheet grid, and governed KPI summary.",
+    },
+    grid: {
+      title: "Interactive Data Grid",
+      subtitle: "Handsontable-style spreadsheet editor with inline edits, formula bar, sorting, undo, sheets & live stats.",
     },
     workflows: {
       title: "ETL Workflows & Ingestion",
@@ -36,7 +40,14 @@
     admin: "Admin (Full Access)",
   };
 
-  // Clone datasets into mutable runtime state so deduplication never mutates originals.
+  const THEMES = ["obsidian", "horizon", "light"];
+  const THEME_LABELS = {
+    obsidian: "Theme: Obsidian",
+    horizon: "Theme: Horizon",
+    light: "Theme: Light",
+  };
+
+  // Clone datasets into mutable runtime state so deduplication & cell edits never mutates originals.
   const state = {
     datasets: {},
     activeDatasetId: "ecommerce",
@@ -46,7 +57,7 @@
     lastRunStats: null,
     lastQueryRows: [],
     auditLog: [],
-    theme: "dark",
+    theme: "obsidian",
   };
 
   Object.keys(SAMPLE_DATASETS).forEach((key) => {
@@ -690,6 +701,7 @@
 
         sel.value = customId;
         state.activeDatasetId = customId;
+        if (typeof SpreadsheetGrid !== "undefined") SpreadsheetGrid.resetForDataset();
         logAudit("FILE_UPLOAD", `Loaded ${parsedRows.length} rows from ${file.name} locally.`, "OK");
         toast(`Loaded ${file.name} (${parsedRows.length} rows)`);
         refreshAll(true);
@@ -700,10 +712,70 @@
     reader.readAsText(file);
   }
 
+  // ── Theme Switcher (Obsidian · Horizon · Light) ────────────────────────────
+  function applyTheme(themeId) {
+    if (!THEMES.includes(themeId)) return;
+    state.theme = themeId;
+    document.body.setAttribute("data-theme", themeId);
+    document.body.classList.toggle("light", themeId === "light");
+    $("themeToggle").textContent = THEME_LABELS[themeId];
+    document.querySelectorAll(".swatch-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.setTheme === themeId);
+    });
+  }
+
+  // ── Render: Interactive Spreadsheet Grid ───────────────────────────────────
+  function renderGrid(profile, restoreGridFocus = false) {
+    const host = $("spreadsheetGridHost");
+    if (!host || typeof SpreadsheetGrid === "undefined") return;
+    SpreadsheetGrid.render({
+      container: host,
+      dataset: activeDataset(),
+      profile,
+      role: state.role,
+      allDatasets: state.datasets,
+      activeId: state.activeDatasetId,
+      hooks: {
+        isPiiColumn: (name, p) => shouldMaskColumn(name, p),
+        maskValue: (val) => DataProfiler.maskValue(val),
+        formatNumber,
+        toast,
+        logAudit,
+        rerenderOnly: (focusScroller = false) => {
+          renderGrid(getActiveProfile(), focusScroller);
+        },
+        onDataChanged: (msg) => {
+          if (msg) toast(msg);
+          refreshAll(false);
+        },
+        exportRows: (rowsToExport) => {
+          const masked = maskRowsForRole(rowsToExport, getActiveProfile());
+          const filename = `${activeDataset().id}-grid.csv`;
+          downloadFile(DataProfiler.toCsv(masked), filename, "text/csv;charset=utf-8;");
+          logAudit("EXPORT_CSV", `Exported ${masked.length} row(s) from Data Grid (${state.role}).`, "OK");
+          toast(`Exported ${filename}`);
+        },
+        switchDataset: (datasetId) => {
+          if (!state.datasets[datasetId]) return;
+          state.activeDatasetId = datasetId;
+          $("datasetSelect").value = datasetId;
+          state.lastRunStats = null;
+          SpreadsheetGrid.resetForDataset();
+          logAudit("DATASET_SWITCH", `Switched sheet to ${activeDataset().name}.`, "INFO");
+          refreshAll(true);
+        },
+      },
+    });
+    if (restoreGridFocus) {
+      host.querySelector("#htScroll")?.focus();
+    }
+  }
+
   // ── Full Refresh ───────────────────────────────────────────────────────────
   function refreshAll(resetSql = false) {
     const profile = getActiveProfile();
     renderOverview(profile);
+    renderGrid(profile);
     renderWorkflows(profile);
     renderQuality(profile);
     renderSqlPresets(profile);
@@ -730,6 +802,7 @@
     $("datasetSelect").addEventListener("change", (e) => {
       state.activeDatasetId = e.target.value;
       state.lastRunStats = null;
+      if (typeof SpreadsheetGrid !== "undefined") SpreadsheetGrid.resetForDataset();
       $("pipelineSummary").innerHTML = `
         <span><strong>Status:</strong> <span class="pill pill-info">Ready</span></span>
         <span class="muted">Click <strong>Run Pipeline DAG</strong> to simulate Extract &rarr; Quality Gate &rarr; Transform &rarr; Load &rarr; Serve with live throughput &amp; latency metrics.</span>
@@ -744,15 +817,18 @@
     });
 
     $("themeToggle").addEventListener("click", () => {
-      const isLight = document.body.classList.toggle("light");
-      state.theme = isLight ? "light" : "dark";
-      $("themeToggle").textContent = isLight ? "Dark Mode" : "Light Mode";
+      const idx = THEMES.indexOf(state.theme);
+      applyTheme(THEMES[(idx + 1) % THEMES.length]);
+    });
+    document.querySelectorAll(".swatch-btn").forEach((btn) => {
+      btn.addEventListener("click", () => applyTheme(btn.dataset.setTheme));
     });
 
     $("quickRunBtn").addEventListener("click", runPipelineSimulation);
     $("runPipelineBtn").addEventListener("click", runPipelineSimulation);
     $("dedupeBtn").addEventListener("click", handleDeduplicate);
     $("qualityDedupeBtn").addEventListener("click", handleDeduplicate);
+    $("jumpToGridBtn")?.addEventListener("click", () => switchView("grid"));
     $("jumpToSqlBtn").addEventListener("click", () => switchView("sql"));
 
     $("runSqlBtn").addEventListener("click", () => runSqlQuery(true));
@@ -801,6 +877,7 @@
       handleUploadedFile(e.dataTransfer.files[0]);
     });
 
+    applyTheme("obsidian");
     logAudit("SESSION_INIT", "Initialized DataFlow Studio local workspace.", "INFO");
     refreshAll(true);
   }

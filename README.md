@@ -18,7 +18,9 @@ View the [Live Demo](https://kaustubhbendre.github.io/dataflow-studio/).
 
 ## Features
 
-- ✅ **Executive KPI Overview** — Dynamic metrics (total records, weighted quality score, completeness %, primary numeric total), category bar charts, and status distributions
+- ✅ **Handsontable-Inspired Interactive Data Grid** — Spreadsheet-style inline editing, formula/cell bar (`fx`), column letters (`A, B, C...`), click-to-sort headers, Arrow/Tab/Enter keyboard navigation, `Undo`, Add/Delete row, bottom Excel-style **Sheets Bar**, and live `Sum / Avg / Min / Max` footer
+- ✅ **3 Themes + Aurora Mesh Texture** — Switch seamlessly between **Obsidian** (dark aurora), **Horizon** (royal violet & electric teal), and **Classic Light** with animated ambient mesh orbs, architectural drafting-grid texture, micro-grain overlay, and frosted glass surfaces
+- ✅ **Executive KPI Overview** — Dynamic metrics (total records, weighted quality score, completeness %, primary numeric total), animated category bar charts, and status distributions
 - ✅ **Animated 5-Stage ETL Pipeline DAG** — Interactive `Extract → Quality Gate → Transform & Mask → Load Warehouse → Serve Analytics` run simulation with latency & throughput metrics
 - ✅ **Automated Data Quality & Column Profiler** — 5 live assertions (`Completeness`, `Duplicate Guard`, `PK Uniqueness`, `Schema Contract`, `PII Classification`) plus null %, cardinality, min/max/avg bounds
 - ✅ **One-Click Deduplication** — Cleans exact duplicate rows and immediately refreshes quality scores, charts, and audit logs
@@ -26,7 +28,7 @@ View the [Live Demo](https://kaustubhbendre.github.io/dataflow-studio/).
 - ✅ **Interactive SQL Playground** — Safe client-side query engine supporting `WHERE` (`=`, `!=`, `>`, `<`, `>=`, `<=`, `CONTAINS`), `ORDER BY`, and `LIMIT`, plus governed CSV/JSON export
 - ✅ **Data Lineage & Role-Based PII Masking** — End-to-end table lineage cards and live RBAC toggle (`Admin` / `Data Engineer` / `Analyst`) that redacts email/phone/ID fields across tables & exports
 - ✅ **Immutable Audit Trail** — Chronological event log tracking pipeline runs, deduplications, role switches, SQL queries, uploads, and exports
-- ✅ **Dark & Light Theme + Responsive Design** — Clean cyber-blueprint UI built for desktop, tablet, and mobile
+- ✅ **Dark, Horizon & Light Themes + Responsive Design** — Clean frosted-glass UI built for desktop, tablet, and mobile with `prefers-reduced-motion` accessibility support
 
 ## Sample Datasets Included
 
@@ -44,7 +46,8 @@ dataflow-studio/
 ├── js/
 │   ├── sample-data.js           # 3 realistic enterprise datasets & pipeline stages
 │   ├── profiler.js              # CSV parser, type/PII inference, quality rules, SQL runner
-│   └── app.js                   # Interactive controller, DAG animation, RBAC & audit log
+│   ├── grid.js                  # Handsontable-style spreadsheet editor & sheets bar
+│   └── app.js                   # Interactive controller, themes, DAG animation & audit log
 ├── assets/
 │   └── dataflow-preview.jpg     # Preview banner
 ├── .github/workflows/pages.yml  # GitHub Pages deployment workflow
