@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="DataFlow Studio — Enterprise Data Pipeline, Quality Profiling, SQL Playground, Lineage & Governance Dashboard running 100% locally in your browser." />
+  <title>DataFlow Studio — Data Management &amp; Workflow Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234f46e5'/%3E%3Cstop offset='100%25' stop-color='%2306b6d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Cpath d='M16 42h8V26h-8zm12 0h8V18h-8zm12 0h8V32h-8z' fill='%23fff'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">DF</div>
+        <div>
+          <strong>DataFlow Studio</strong>
+          <small>Data &amp; Workflow Ops</small>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Primary navigation">
+        <button class="nav-btn active" data-view="overview" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          <span>Overview</span>
+        </button>
+        <button class="nav-btn" data-view="workflows" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="9" width="6" height="6" rx="1"/><rect x="9" y="3" width="6" height="6" rx="1"/><rect x="9" y="15" width="6" height="6" rx="1"/><rect x="16" y="9" width="6" height="6" rx="1"/><path d="M8 12h1m6-6v3m0 6v3m-6-9h1m5 3h1"/></svg>
+          <span>ETL Workflows</span>
+        </button>
+        <button class="nav-btn" data-view="quality" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span>Data Quality</span>
+        </button>
+        <button class="nav-btn" data-view="sql" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          <span>SQL Playground</span>
+        </button>
+        <button class="nav-btn" data-view="governance" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Governance</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-box">
+        <label class="tiny muted" for="roleSelect">ACCESS ROLE (RBAC)</label>
+        <select id="roleSelect" aria-label="Select access role">
+          <option value="analyst">Analyst (PII Masked)</option>
+          <option value="engineer">Data Engineer (Masked)</option>
+          <option value="admin">Admin (Full Access)</option>
+        </select>
+        <div class="tiny muted mt-12">
+          <span class="dot-live"></span>100% Local Processing
+        </div>
+        <div class="tiny muted">Built by Kaustubh Bendre</div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 id="pageTitle">Executive Overview</h1>
+          <p class="small muted" id="pageSubtitle">Real-time pipeline health, data quality posture, and governed KPI summary.</p>
+        </div>
+        <div class="topbar-actions">
+          <select id="datasetSelect" aria-label="Select active dataset">
+            <option value="ecommerce">E-Commerce Orders</option>
+            <option value="saas">SaaS Revenue &amp; Churn</option>
+            <option value="support">IT Ops &amp; SLA Incidents</option>
+          </select>
+          <button id="themeToggle" class="btn btn-ghost btn-sm" type="button" title="Toggle light or dark theme">Light Mode</button>
+          <button id="quickRunBtn" class="btn btn-primary btn-sm" type="button">Run Pipeline</button>
+        </div>
+      </header>
+
+      <!-- VIEW: Overview -->
+      <section id="view-overview" class="view active">
+        <div class="grid-4" id="kpiGrid"></div>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="small" style="font-size:1rem;font-weight:700" id="chartPrimaryTitle">Metric by Category</h2>
+                <p class="tiny muted" id="chartPrimarySub">Aggregated live from active warehouse table.</p>
+              </div>
+              <span class="pill pill-info" id="activeSchedulePill">Every 15 min</span>
+            </div>
+            <div class="bar-list" id="primaryBarChart"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="small" style="font-size:1rem;font-weight:700" id="chartStatusTitle">Status Distribution</h2>
+                <p class="tiny muted">Row volume grouped by workflow state.</p>
+              </div>
+              <span class="pill pill-indigo" id="slaBadge">SLA &le; 20 min</span>
+            </div>
+            <div class="bar-list" id="statusBarChart"></div>
+          </article>
+        </div>
+
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="small" style="font-size:1rem;font-weight:700">Live Warehouse Preview</h2>
+              <p class="tiny muted" id="previewMeta">Showing first 8 rows &bull; PII columns automatically governed by active role.</p>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="jumpToSqlBtn" type="button">Open SQL Playground</button>
+          </div>
+          <div class="table-wrap" id="overviewTableWrap"></div>
+        </article>
+      </section>
+
+      <!-- VIEW: ETL Workflows -->
+      <section id="view-workflows" class="view">
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2 style="font-size:1.05rem;font-weight:700" id="wfDatasetName">E-Commerce Orders Pipeline</h2>
+              <p class="tiny muted" id="wfDatasetDesc"></p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button id="dedupeBtn" class="btn btn-emerald btn-sm" type="button">Auto-Deduplicate</button>
+              <button id="runPipelineBtn" class="btn btn-primary btn-sm" type="button">Run Pipeline DAG</button>
+            </div>
+          </div>
+
+          <div class="dag-track" id="dagTrack"></div>
+
+          <div class="run-summary mt-16" id="pipelineSummary">
+            <span><strong>Status:</strong> <span class="pill pill-info">Ready</span></span>
+            <span class="muted">Click <strong>Run Pipeline DAG</strong> to simulate Extract &rarr; Quality Gate &rarr; Transform &rarr; Load &rarr; Serve with live throughput &amp; latency metrics.</span>
+          </div>
+        </article>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h2 style="font-size:1rem;font-weight:700">Upload Your Own CSV / JSON</h2>
+                <p class="tiny muted">Runs 100% locally in your browser — no data leaves your device.</p>
+              </div>
+              <span class="pill pill-ok">Privacy-First</span>
+            </div>
+            <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Upload CSV or JSON file">
+              <p style="font-weight:700">Drop a <span class="mono">.csv</span> or <span class="mono">.json</span> file here</p>
+              <p class="tiny muted mt-12">or click to browse — DataFlow Studio will profile columns, run quality rules, and enable SQL queries instantly.</p>
+              <input type="file" id="fileInput" accept=".csv,.json,text/csv,application/json" class="hidden" />
+            </div>
+            <p class="tiny muted mt-12" id="uploadStatus">Active source: <span class="mono" id="sourceLabel">postgres_prod.public.orders</span></p>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h2 style="font-size:1rem;font-weight:700">Pipeline Contract &amp; Metadata</h2>
+                <p class="tiny muted">Operational metadata recruiters look for in data engineering dashboards.</p>
+              </div>
+            </div>
+            <div class="grid-2" id="contractMeta"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- VIEW: Data Quality -->
+      <section id="view-quality" class="view">
+        <div class="grid-4" id="qualityKpiGrid"></div>
+
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2 style="font-size:1rem;font-weight:700">Automated Quality Rules</h2>
+              <p class="tiny muted">Evaluated dynamically on every dataset switch, upload, or deduplication.</p>
+            </div>
+            <button id="qualityDedupeBtn" class="btn btn-emerald btn-sm" type="button">Fix Duplicates</button>
+          </div>
+          <div class="grid-3" id="qualityRulesGrid"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2 style="font-size:1rem;font-weight:700">Column Profiler</h2>
+              <p class="tiny muted">Inferred types, missing percentages, cardinality, numeric bounds, and PII classification.</p>
+            </div>
+          </div>
+          <div class="table-wrap" id="profilerTableWrap"></div>
+        </article>
+      </section>
+
+      <!-- VIEW: SQL Playground -->
+      <section id="view-sql" class="view">
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2 style="font-size:1rem;font-weight:700">Interactive SQL Playground</h2>
+              <p class="tiny muted">Supports <span class="mono">WHERE col = | != | &gt; | &lt; | &gt;= | &lt;= | CONTAINS value</span>, <span class="mono">ORDER BY col ASC|DESC</span>, and <span class="mono">LIMIT n</span>.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button id="exportCsvBtn" class="btn btn-ghost btn-sm" type="button">Export CSV</button>
+              <button id="exportJsonBtn" class="btn btn-ghost btn-sm" type="button">Export JSON</button>
+            </div>
+          </div>
+
+          <textarea id="sqlInput" class="sql-box" aria-label="SQL query editor" spellcheck="false">SELECT * FROM dataset LIMIT 25;</textarea>
+
+          <div class="preset-row" id="sqlPresets"></div>
+
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <button id="runSqlBtn" class="btn btn-primary btn-sm" type="button">Run Query</button>
+            <button id="resetSqlBtn" class="btn btn-ghost btn-sm" type="button">Reset</button>
+            <span class="tiny muted" id="sqlMeta">Ready to query active dataset.</span>
+          </div>
+
+          <div id="sqlError" class="callout-err mt-12 hidden" role="alert"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2 style="font-size:1rem;font-weight:700">Query Results</h2>
+            <span class="pill pill-indigo" id="sqlRowBadge">0 rows</span>
+          </div>
+          <div class="table-wrap" id="sqlTableWrap"></div>
+        </article>
+      </section>
+
+      <!-- VIEW: Governance & Lineage -->
+      <section id="view-governance" class="view">
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2 style="font-size:1rem;font-weight:700">End-to-End Data Lineage</h2>
+              <p class="tiny muted">Tracks how data flows from raw ingestion through staging, warehouse models, and executive BI marts.</p>
+            </div>
+            <span class="pill pill-ok">Lineage Verified</span>
+          </div>
+          <div class="lineage-grid" id="lineageGrid"></div>
+        </article>
+
+        <div class="grid-2">
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h2 style="font-size:1rem;font-weight:700">Privacy &amp; Role-Based Masking</h2>
+                <p class="tiny muted">Switch roles in the sidebar or below to test live PII redaction across all tables &amp; exports.</p>
+              </div>
+              <span class="pill pill-info" id="activeRolePill">Role: Analyst</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap" id="roleButtons">
+              <button class="btn btn-ghost btn-sm" data-role="analyst" type="button">Analyst (Masked)</button>
+              <button class="btn btn-ghost btn-sm" data-role="engineer" type="button">Data Engineer (Masked)</button>
+              <button class="btn btn-ghost btn-sm" data-role="admin" type="button">Admin (Full PII)</button>
+            </div>
+            <p class="small muted mt-12" id="piiSummaryText"></p>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h2 style="font-size:1rem;font-weight:700">Compliance Snapshot</h2>
+                <p class="tiny muted">Client-side zero-egress architecture summary.</p>
+              </div>
+            </div>
+            <div class="bar-list">
+              <div class="bar-row"><span>Local Storage</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">100%</span></div>
+              <div class="bar-row"><span>PII Guard</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">Active</span></div>
+              <div class="bar-row"><span>Audit Trail</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">Enabled</span></div>
+            </div>
+          </article>
+        </div>
+
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2 style="font-size:1rem;font-weight:700">Immutable Audit Trail</h2>
+              <p class="tiny muted">Chronological log of pipeline executions, quality fixes, role switches, queries, and exports.</p>
+            </div>
+            <span class="pill pill-indigo" id="auditCountPill">0 events</span>
+          </div>
+          <div class="table-wrap" id="auditTableWrap"></div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <div class="toasts" id="toastContainer" aria-live="polite"></div>
+
+  <script src="js/sample-data.js"></script>
+  <script src="js/profiler.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
