@@ -635,14 +635,19 @@ body[data-theme="light"] .btn-rose { color: #be123c; }
 
 .ht-scroll {
   overflow: auto;
-  max-height: 460px;
+  max-height: 500px;
   background: var(--surface-solid);
+  scrollbar-gutter: stable;
 }
 .ht-table {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 0.83rem;
+}
+.ht-table th:last-child .ht-col-title,
+.ht-table td:last-child {
+  padding-right: 20px;
 }
 .ht-table th,
 .ht-table td {
@@ -968,6 +973,30 @@ body[data-theme="light"] .callout-err { color: #be123c; }
   animation: slideInRight 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Custom Sleek Scrollbars (all themes) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-glow);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
 /* Reduced Motion Respect */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -981,7 +1010,7 @@ body[data-theme="light"] .callout-err { color: #be123c; }
 @media (max-width: 860px) {
   .app { grid-template-columns: 1fr; }
   .sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); min-width: 0; }
-  .nav { flex-direction: row; overflow-x: auto; max-width: 100%; }
+  .nav { flex-direction: row; overflow-x: auto; max-width: 100%; padding-bottom: 6px; }
   .nav-btn { width: auto; white-space: nowrap; }
   .sidebar-box select, .topbar-actions select { max-width: 100%; }
   .grid-4, .grid-3, .grid-2, .dag-track, .lineage-grid { grid-template-columns: 1fr; }
