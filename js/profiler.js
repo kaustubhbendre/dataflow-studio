@@ -166,7 +166,7 @@ const DataProfiler = {
     const rules = [
       {
         name: "Completeness Threshold",
-        expectation: "Missing cells < 2.0%",
+        expectation: "0% missing (≤ 2.0% warn)",
         actual: `${nullPct.toFixed(1)}% missing (${profile.nullCells} cells)`,
         status: nullPct === 0 ? "PASS" : nullPct <= 2 ? "WARN" : "FAIL",
         detail: nullCols.length ? `Affected: ${nullCols.map((c) => c.name).join(", ")}` : "All cells populated cleanly.",

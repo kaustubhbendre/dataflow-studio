@@ -69,6 +69,12 @@
       .replace(/'/g, "&#39;");
   }
 
+  function titleCase(str) {
+    return String(str || "")
+      .replace(/_/g, " ")
+      .replace(/\b\w/g, (ch) => ch.toUpperCase());
+  }
+
   function formatNumber(n) {
     if (n === null || n === undefined || isNaN(n)) return "—";
     if (Math.abs(n) >= 100000) return `${(n / 1000).toFixed(1)}K`;
@@ -192,7 +198,7 @@
     const primarySum = primaryNum
       ? profile.columns.find((c) => c.name === primaryNum)?.stats?.sum ?? 0
       : null;
-    const primaryLabel = primaryNum ? `Total ${primaryNum.replace(/_/g, " ")}` : "Columns Profiled";
+    const primaryLabel = primaryNum ? `Total ${titleCase(primaryNum)}` : "Columns Profiled";
     const primaryValue = primaryNum ? formatNumber(primarySum) : String(profile.colCount);
 
     $("kpiGrid").innerHTML = `
@@ -224,7 +230,7 @@
     // Chart 1: primary numeric metric grouped by first categorical column (or row count fallback)
     const groupCol = profile.categoryCols.find((c) => !/status|sla_met/i.test(c)) || profile.categoryCols[0];
     if (groupCol && primaryNum) {
-      $("chartPrimaryTitle").textContent = `${primaryNum.replace(/_/g, " ")} by ${groupCol.replace(/_/g, " ")}`;
+      $("chartPrimaryTitle").textContent = `${titleCase(primaryNum)} by ${titleCase(groupCol)}`;
       $("chartPrimarySub").textContent = `Sum of ${primaryNum} grouped across ${groupCol} segments.`;
       const totals = {};
       ds.rows.forEach((r) => {
@@ -234,7 +240,7 @@
       });
       renderBarList($("primaryBarChart"), totals, true);
     } else if (groupCol) {
-      $("chartPrimaryTitle").textContent = `Records by ${groupCol.replace(/_/g, " ")}`;
+      $("chartPrimaryTitle").textContent = `Records by ${titleCase(groupCol)}`;
       $("chartPrimarySub").textContent = `Distribution across ${groupCol}.`;
       const counts = {};
       ds.rows.forEach((r) => {
@@ -258,13 +264,13 @@
       profile.categoryCols[1] ||
       profile.categoryCols[0];
     if (statusCol) {
-      $("chartStatusTitle").textContent = `${statusCol.replace(/_/g, " ")} Distribution`;
+      $("chartStatusTitle").textContent = `${titleCase(statusCol)} Distribution`;
       const counts = {};
       ds.rows.forEach((r) => {
         const k = String(r[statusCol] || "Unknown");
         counts[k] = (counts[k] || 0) + 1;
       });
-      renderBarList($("statusBarChart"), counts, false, " rows");
+      renderBarList($("statusBarChart"), counts, false, "row-plural");
     } else {
       $("chartStatusTitle").textContent = "Completeness Summary";
       renderBarList($("statusBarChart"), { Populated: profile.totalCells - profile.nullCells, Missing: profile.nullCells }, false, " cells");
@@ -280,7 +286,8 @@
     container.innerHTML = entries
       .map(([label, value]) => {
         const pct = Math.max(4, Math.round((value / maxVal) * 100));
-        const valText = compactNum ? formatNumber(value) : `${formatNumber(value)}${suffix}`;
+        const unit = suffix === "row-plural" ? (value === 1 ? " row" : " rows") : suffix;
+        const valText = compactNum ? formatNumber(value) : `${formatNumber(value)}${unit}`;
         return `
           <div class="bar-row">
             <span class="bar-label" title="${escapeHtml(label)}">${escapeHtml(label)}</span>
@@ -357,7 +364,6 @@
     });
 
     switchView("workflows");
-    const runStart = performance.now();
     let totalMs = 0;
 
     for (const stage of WORKFLOW_STAGES) {
@@ -379,7 +385,7 @@
       timeEl.textContent = `${latency} ms`;
     }
 
-    const elapsedSec = Math.max(0.05, (performance.now() - runStart) / 1000);
+    const elapsedSec = Math.max(0.05, totalMs / 1000);
     const rowsPerSec = Math.round(profile.rowCount / elapsedSec);
     state.lastRunStats = { totalMs, rowsPerSec, rowCount: profile.rowCount, qualityScore: profile.qualityScore };
 
@@ -407,6 +413,11 @@
       return;
     }
     ds.rows = result.rows;
+    state.lastRunStats = null;
+    $("pipelineSummary").innerHTML = `
+      <span><strong>Status:</strong> <span class="pill pill-info">Ready</span></span>
+      <span class="muted">Dataset cleaned (${result.rows.length} unique rows). Re-run <strong>Run Pipeline DAG</strong> to refresh stage metrics.</span>
+    `;
     logAudit("DEDUPLICATE", `Removed ${result.removed} exact duplicate row(s).`, "OK");
     toast(`Removed ${result.removed} duplicate row(s). Quality score updated!`);
     refreshAll();
@@ -549,7 +560,8 @@
       $("sqlRowBadge").textContent = `${rows.length} row(s)`;
       $("sqlMeta").textContent = `Returned ${rows.length} of ${ds.rows.length} row(s) in ${ms} ms (local engine).`;
       renderDataTable($("sqlTableWrap"), rows, profile, 100);
-      if (logEvent) logAudit("SQL_QUERY", `${sql.slice(0, 56)} → ${rows.length} rows`, "INFO");
+      const snippet = sql.length > 56 ? `${sql.slice(0, 56).trim()}…` : sql;
+      if (logEvent) logAudit("SQL_QUERY", `${snippet} → ${rows.length} rows`, "INFO");
     } catch (err) {
       errBox.textContent = err.message;
       errBox.classList.remove("hidden");
@@ -718,6 +730,10 @@
     $("datasetSelect").addEventListener("change", (e) => {
       state.activeDatasetId = e.target.value;
       state.lastRunStats = null;
+      $("pipelineSummary").innerHTML = `
+        <span><strong>Status:</strong> <span class="pill pill-info">Ready</span></span>
+        <span class="muted">Click <strong>Run Pipeline DAG</strong> to simulate Extract &rarr; Quality Gate &rarr; Transform &rarr; Load &rarr; Serve with live throughput &amp; latency metrics.</span>
+      `;
       logAudit("DATASET_SWITCH", `Loaded ${activeDataset().name}.`, "INFO");
       refreshAll(true);
     });
