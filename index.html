@@ -96,6 +96,10 @@
           <p class="small muted" id="pageSubtitle">Real-time pipeline health, interactive spreadsheet grid, and governed KPI summary.</p>
         </div>
         <div class="topbar-actions">
+          <button id="cmdOpenBtn" class="btn btn-ghost btn-sm" type="button" title="Open Quick Command Palette (Ctrl+K)">
+            <span>Quick Actions</span>
+            <span class="kbd-pill">Ctrl+K</span>
+          </button>
           <select id="datasetSelect" aria-label="Select active dataset">
             <option value="ecommerce">E-Commerce Orders</option>
             <option value="saas">SaaS Revenue &amp; Churn</option>
@@ -126,13 +130,24 @@
             <div class="card-head">
               <div>
                 <h2 class="small" style="font-size:1rem;font-weight:700" id="chartStatusTitle">Status Distribution</h2>
-                <p class="tiny muted">Row volume grouped by workflow state.</p>
+                <p class="tiny muted">Interactive donut share grouped by workflow state.</p>
               </div>
               <span class="pill pill-indigo" id="slaBadge">SLA &le; 20 min</span>
             </div>
-            <div class="bar-list" id="statusBarChart"></div>
+            <div id="statusDonutWrap"></div>
           </article>
         </div>
+
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="small" style="font-size:1rem;font-weight:700" id="sparkTitle">Record Value Trend</h2>
+              <p class="tiny muted" id="sparkSub">Live sequence sparkline across active dataset rows.</p>
+            </div>
+            <span class="pill pill-ok" id="sparkStatsPill">—</span>
+          </div>
+          <div class="sparkline-box" id="sparklineWrap"></div>
+        </article>
 
         <article class="card">
           <div class="card-head">
@@ -163,7 +178,10 @@
               <p class="tiny muted" id="wfDatasetDesc"></p>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button id="trimBtn" class="btn btn-ghost btn-sm" type="button" title="Trim extra spaces in all text columns">Trim Text</button>
+              <button id="imputeBtn" class="btn btn-ghost btn-sm" type="button" title="Fill empty/NULL cells smartly (mean for numbers, safe label for text)">Fill Nulls</button>
               <button id="dedupeBtn" class="btn btn-emerald btn-sm" type="button">Auto-Deduplicate</button>
+              <button id="resetDemoBtn" class="btn btn-rose btn-sm" type="button" title="Restore original sample datasets">Reset Demo</button>
               <button id="runPipelineBtn" class="btn btn-primary btn-sm" type="button">Run Pipeline DAG</button>
             </div>
           </div>
@@ -265,6 +283,20 @@
           </div>
           <div class="table-wrap" id="sqlTableWrap"></div>
         </article>
+
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2 style="font-size:1rem;font-weight:700">Auto-Generated PostgreSQL Schema (DDL)</h2>
+              <p class="tiny muted">Inferred types, primary key candidate, NOT NULL constraints, and PII comments ready to copy or run.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button id="copyDdlBtn" class="btn btn-ghost btn-sm" type="button">Copy DDL</button>
+              <button id="exportSqlScriptBtn" class="btn btn-primary btn-sm" type="button">Download .sql</button>
+            </div>
+          </div>
+          <pre class="ddl-box" id="ddlPreview"></pre>
+        </article>
       </section>
 
       <!-- VIEW: Governance & Lineage -->
@@ -328,8 +360,22 @@
 
   <div class="toasts" id="toastContainer" aria-live="polite"></div>
 
+  <!-- Quick Command Palette (Ctrl+K) -->
+  <div id="cmdPalette" class="cmd-backdrop hidden" role="dialog" aria-modal="true" aria-label="Quick Command Palette">
+    <div class="cmd-dialog">
+      <div class="cmd-input-row">
+        <span class="muted" style="font-weight:700">&gt;</span>
+        <input id="cmdSearchInput" class="cmd-input" type="text" placeholder="Type a command, view, dataset, or theme..." autocomplete="off" />
+        <span class="kbd-pill">ESC</span>
+      </div>
+      <div class="cmd-list" id="cmdList"></div>
+    </div>
+  </div>
+
+  <script src="js/canvas-bg.js"></script>
   <script src="js/sample-data.js"></script>
   <script src="js/profiler.js"></script>
+  <script src="js/formulas.js"></script>
   <script src="js/grid.js"></script>
   <script src="js/app.js"></script>
 </body>

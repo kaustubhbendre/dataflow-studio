@@ -1,8 +1,8 @@
 /* ============================================================================
    DataFlow Studio — Handsontable-Inspired Interactive Spreadsheet Grid
-   Provides Excel-style editing, sorting, keyboard navigation, formula bar,
-   undo stack, row add/delete, bottom sheets bar, and live summary metrics.
-   Pure vanilla JS — zero external dependencies, 100% local & RBAC-aware.
+   Provides Excel-style editing, safe formula evaluation (=SUM, =AVG, =F1*0.18),
+   numeric heatmap conditional formatting, outlier flags, sorting, keyboard
+   navigation, undo stack, row add/delete, bottom sheets bar & SQL/CSV export.
    ============================================================================ */
 
 const SpreadsheetGrid = (function () {
@@ -15,6 +15,7 @@ const SpreadsheetGrid = (function () {
     search: "",
     sortCol: null,
     sortDir: "asc",
+    heatmap: false,
     editedKeys: new Set(),
     undoStack: [],
     lastVisibleRows: [],
@@ -42,6 +43,8 @@ const SpreadsheetGrid = (function () {
   function coerceValue(raw, referenceColMeta) {
     const trimmed = String(raw ?? "").trim();
     if (trimmed === "") return "";
+    // Preserve formulas starting with "=" verbatim so the engine evaluates them live.
+    if (trimmed.startsWith("=")) return trimmed;
     if (referenceColMeta && referenceColMeta.type === "number" && !isNaN(Number(trimmed))) {
       return Number(trimmed);
     }
@@ -61,6 +64,11 @@ const SpreadsheetGrid = (function () {
     state.undoStack = [];
   }
 
+  function toggleHeatmap() {
+    state.heatmap = !state.heatmap;
+    return state.heatmap;
+  }
+
   function getFilteredRows(dataset) {
     const indexed = dataset.rows.map((row, origIndex) => ({ row, origIndex }));
     const query = state.search.trim().toLowerCase();
@@ -78,22 +86,37 @@ const SpreadsheetGrid = (function () {
         const bv = b.row[col];
         const an = Number(av);
         const bn = Number(bv);
-        const bothNum =
-          av !== "" && bv !== "" && !isNaN(an) && !isNaN(bn);
-        const cmp = bothNum
-          ? an - bn
-          : String(av ?? "").localeCompare(String(bv ?? ""));
+        const bothNum = av !== "" && bv !== "" && !isNaN(an) && !isNaN(bn);
+        const cmp = bothNum ? an - bn : String(av ?? "").localeCompare(String(bv ?? ""));
         return cmp * mult;
       });
     }
     return list;
   }
 
-  function render({ container, dataset, profile, role, allDatasets, activeId, hooks }) {
+  function heatmapStyle(numVal, stats, isLight) {
+    if (!stats || stats.max === stats.min || isNaN(numVal)) return "";
+    const ratio = Math.max(0, Math.min(1, (numVal - stats.min) / (stats.max - stats.min)));
+    if (isLight) {
+      const alpha = (0.08 + ratio * 0.24).toFixed(2);
+      return ratio > 0.72
+        ? `background:rgba(16,185,129,${alpha});`
+        : `background:rgba(79,70,229,${alpha});`;
+    }
+    const alpha = (0.08 + ratio * 0.28).toFixed(2);
+    return ratio > 0.72
+      ? `background:rgba(16,185,129,${alpha});`
+      : ratio > 0.35
+      ? `background:rgba(34,211,238,${alpha});`
+      : `background:rgba(99,102,241,${alpha});`;
+  }
+
+  function render({ container, dataset, profile, role, allDatasets, activeId, theme, hooks }) {
     const rows = dataset.rows;
     const headers = rows.length ? Object.keys(rows[0]) : [];
     const visible = getFilteredRows(dataset);
     state.lastVisibleRows = visible;
+    const isLight = theme === "light";
 
     if (state.row >= visible.length) state.row = Math.max(0, visible.length - 1);
     if (state.col >= headers.length) state.col = Math.max(0, headers.length - 1);
@@ -106,8 +129,11 @@ const SpreadsheetGrid = (function () {
     const activeRef = headers.length ? `${colLetter(state.col)}${state.row + 1}` : "—";
 
     const formulaValue = activeIsMasked ? hooks.maskValue(activeRawVal) : String(activeRawVal);
+    const evaluatedPreview =
+      !activeIsMasked && typeof activeRawVal === "string" && activeRawVal.startsWith("=") && typeof FormulaAndOps !== "undefined"
+        ? ` = ${FormulaAndOps.evaluate(activeRawVal, rows, headers)}`
+        : "";
 
-    // Header row with spreadsheet letters + sort indicator
     const theadHtml = headers.length
       ? `<thead><tr>
           <th class="ht-gutter" aria-label="Row number">
@@ -145,24 +171,39 @@ const SpreadsheetGrid = (function () {
                 const colMeta = profile.columns.find((c) => c.name === h);
                 const isNum = colMeta && colMeta.type === "number";
                 const rawVal = row[h];
-                const isEmpty = rawVal === null || rawVal === undefined || String(rawVal).trim() === "";
+                const isFormula = typeof rawVal === "string" && rawVal.startsWith("=") && typeof FormulaAndOps !== "undefined";
+                const displayVal = isFormula ? FormulaAndOps.evaluate(rawVal, rows, headers) : rawVal;
+                const isEmpty = displayVal === null || displayVal === undefined || String(displayVal).trim() === "";
                 const editKey = `${origIndex}:${h}`;
                 const wasEdited = state.editedKeys.has(editKey);
 
                 let contentHtml;
+                let inlineStyle = "";
+                let extraClass = "";
+
                 if (isEmpty) {
                   contentHtml = `<span class="pill pill-bad" style="font-size:0.62rem">NULL</span>`;
                 } else if (isMasked) {
-                  contentHtml = escapeHtml(hooks.maskValue(rawVal));
+                  contentHtml = escapeHtml(hooks.maskValue(displayVal));
                 } else if (/^(status|severity|sla_met)$/i.test(h)) {
-                  const v = String(rawVal).toLowerCase();
+                  const v = String(displayVal).toLowerCase();
                   let cls = "pill-info";
                   if (/(delivered|active|resolved|yes)/.test(v)) cls = "pill-ok";
                   else if (/(delayed|at-risk|returned|escalated|critical|no|churned)/.test(v)) cls = "pill-bad";
                   else if (/(shipped|high|medium|open)/.test(v)) cls = "pill-warn";
-                  contentHtml = `<span class="pill ${cls}">${escapeHtml(rawVal)}</span>`;
+                  contentHtml = `<span class="pill ${cls}">${escapeHtml(displayVal)}</span>`;
+                } else if (isFormula) {
+                  contentHtml = `<span class="ht-formula-badge">fx</span>${escapeHtml(displayVal)}`;
                 } else {
-                  contentHtml = escapeHtml(rawVal);
+                  contentHtml = escapeHtml(displayVal);
+                }
+
+                if (state.heatmap && isNum && !isEmpty && !isMasked) {
+                  const num = Number(displayVal);
+                  inlineStyle = heatmapStyle(num, colMeta.stats, isLight);
+                  if (colMeta.stats && Math.abs(num - colMeta.stats.avg) > (colMeta.stats.max - colMeta.stats.min) * 0.62) {
+                    extraClass = " ht-outlier";
+                  }
                 }
 
                 const classes = ["ht-cell"];
@@ -170,7 +211,8 @@ const SpreadsheetGrid = (function () {
                 if (isActive) classes.push("ht-cell-active");
                 if (wasEdited) classes.push("ht-cell-edited");
 
-                return `<td class="${classes.join(" ")}" data-vi="${vi}" data-ci="${ci}" data-orig="${origIndex}" data-col="${escapeHtml(h)}">${contentHtml}</td>`;
+                const titleAttr = isFormula ? ` title="Formula: ${escapeHtml(rawVal)}"` : "";
+                return `<td class="${classes.join(" ")}${extraClass}" style="${inlineStyle}" data-vi="${vi}" data-ci="${ci}" data-orig="${origIndex}" data-col="${escapeHtml(h)}"${titleAttr}>${contentHtml}</td>`;
               })
               .join("");
 
@@ -209,9 +251,11 @@ const SpreadsheetGrid = (function () {
           ${state.editedKeys.size ? `<span class="pill pill-ok">${state.editedKeys.size} edit(s)</span>` : ""}
         </div>
         <div class="grid-toolbar-group">
+          <button id="htHeatmapBtn" class="btn btn-ghost btn-sm ${state.heatmap ? "ht-toggle-active" : ""}" type="button" title="Toggle conditional formatting heatmap on numeric columns">Heatmap ${state.heatmap ? "ON" : "OFF"}</button>
           <button id="htUndoBtn" class="btn btn-ghost btn-sm" type="button" ${state.undoStack.length ? "" : "disabled"}>Undo</button>
           <button id="htAddRowBtn" class="btn btn-emerald btn-sm" type="button">+ Add Row</button>
-          <button id="htDeleteRowBtn" class="btn btn-rose btn-sm" type="button" ${activeEntry ? "" : "disabled"}>Delete Row</button>
+          <button id="htDeleteRowBtn" class="btn btn-rose btn-sm" type="button" ${activeEntry ? "" : "disabled"}>Delete</button>
+          <button id="htExportSqlBtn" class="btn btn-ghost btn-sm" type="button" title="Download runnable CREATE TABLE + INSERT SQL script">SQL Script</button>
           <button id="htExportCsvBtn" class="btn btn-primary btn-sm" type="button">Export CSV</button>
         </div>
       </div>
@@ -221,9 +265,9 @@ const SpreadsheetGrid = (function () {
         <span class="fx-badge">fx</span>
         <input id="htFormulaInput" class="formula-input mono" type="text" value="${escapeHtml(formulaValue)}"
           ${activeIsMasked || !activeEntry ? "disabled" : ""}
-          title="${activeIsMasked ? "Switch role to Admin to edit PII columns" : "Edit cell value and press Enter"}"
-          aria-label="Active cell value editor" />
-        <span class="tiny muted">${activeIsMasked ? "Masked (Admin required)" : "Double-click any cell or type here & press Enter"}</span>
+          title="${activeIsMasked ? "Switch role to Admin to edit PII columns" : "Try values or formulas: =SUM(F1:F5), =AVG(F1:F10), =F1*1.18, =UPPER(C1)"}"
+          aria-label="Active cell value or formula editor" />
+        <span class="tiny muted">${activeIsMasked ? "Masked (Admin)" : evaluatedPreview ? `Result:${escapeHtml(evaluatedPreview)}` : "Try =SUM(F1:F5) or =F1*1.18"}</span>
       </div>
 
       <div class="ht-scroll" id="htScroll" tabindex="0" aria-label="Interactive spreadsheet data grid">
@@ -303,7 +347,6 @@ const SpreadsheetGrid = (function () {
       });
     };
 
-    // Click & double-click cells
     container.querySelectorAll(".ht-cell").forEach((td) => {
       td.addEventListener("click", () => {
         state.row = Number(td.dataset.vi);
@@ -317,7 +360,6 @@ const SpreadsheetGrid = (function () {
       });
     });
 
-    // Header sort
     container.querySelectorAll("th[data-sort-col]").forEach((th) => {
       th.addEventListener("click", () => {
         const col = th.dataset.sortCol;
@@ -331,7 +373,6 @@ const SpreadsheetGrid = (function () {
       });
     });
 
-    // Keyboard navigation on grid viewport
     const scroller = container.querySelector("#htScroll");
     scroller.addEventListener("keydown", (ev) => {
       if (state.editing) return;
@@ -361,16 +402,13 @@ const SpreadsheetGrid = (function () {
       }
     });
 
-    // Formula bar commit
-    const formulaInput = container.querySelector("#htFormulaInput");
-    formulaInput?.addEventListener("keydown", (ev) => {
+    container.querySelector("#htFormulaInput")?.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter" && activeEntry) {
         ev.preventDefault();
-        commitEdit(activeEntry.origIndex, activeColName, formulaInput.value);
+        commitEdit(activeEntry.origIndex, activeColName, ev.target.value);
       }
     });
 
-    // Search filter
     const searchInput = container.querySelector("#htSearchInput");
     searchInput.addEventListener("input", () => {
       const pos = searchInput.selectionStart;
@@ -384,7 +422,12 @@ const SpreadsheetGrid = (function () {
       }
     });
 
-    // Undo button
+    container.querySelector("#htHeatmapBtn")?.addEventListener("click", () => {
+      state.heatmap = !state.heatmap;
+      hooks.toast(state.heatmap ? "Heatmap conditional formatting ON" : "Heatmap OFF");
+      hooks.rerenderOnly();
+    });
+
     container.querySelector("#htUndoBtn")?.addEventListener("click", () => {
       const last = state.undoStack.pop();
       if (!last) return;
@@ -394,7 +437,6 @@ const SpreadsheetGrid = (function () {
       hooks.onDataChanged("Undid last cell edit");
     });
 
-    // Add Row
     container.querySelector("#htAddRowBtn")?.addEventListener("click", () => {
       const blank = {};
       headers.forEach((h, i) => {
@@ -409,10 +451,9 @@ const SpreadsheetGrid = (function () {
       state.row = dataset.rows.length - 1;
       state.col = 0;
       hooks.logAudit("ROW_ADD", `Inserted blank row #${dataset.rows.length} into grid.`, "OK");
-      hooks.onDataChanged(`Added Row #${dataset.rows.length} — double-click to fill values!`);
+      hooks.onDataChanged(`Added Row #${dataset.rows.length} — double-click to fill or type a formula!`);
     });
 
-    // Delete Row
     container.querySelector("#htDeleteRowBtn")?.addEventListener("click", () => {
       if (!activeEntry) return;
       const idx = activeEntry.origIndex;
@@ -423,12 +464,14 @@ const SpreadsheetGrid = (function () {
       hooks.onDataChanged(`Deleted Row #${idx + 1}`);
     });
 
-    // Export CSV
     container.querySelector("#htExportCsvBtn")?.addEventListener("click", () => {
       hooks.exportRows(visible.map((v) => v.row));
     });
 
-    // Sheet tabs
+    container.querySelector("#htExportSqlBtn")?.addEventListener("click", () => {
+      hooks.exportSql(visible.map((v) => v.row));
+    });
+
     container.querySelectorAll(".sheet-tab").forEach((btn) => {
       btn.addEventListener("click", () => {
         hooks.switchDataset(btn.dataset.sheetId);
@@ -436,5 +479,5 @@ const SpreadsheetGrid = (function () {
     });
   }
 
-  return { render, resetForDataset };
+  return { render, resetForDataset, toggleHeatmap };
 })();

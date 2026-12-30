@@ -1,4 +1,4 @@
-# DataFlow Studio 📊
+# DataFlow Studio ⚡
 
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
 ![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
@@ -8,46 +8,70 @@
 
 ## What is this?
 
-**DataFlow Studio** is an interactive **Enterprise Data Management, ETL Pipeline, Quality & Governance Dashboard** that runs 100% locally in your browser with zero backend setup and zero data leaving your device.
+**DataFlow Studio** is an all-in-one, **zero-dependency Enterprise Data Grid, ETL Pipeline, Quality Profiler, SQL DDL Generator & Governance Dashboard** — inspired by spreadsheet tools like **Handsontable** and modern data engineering platforms.
+
+Everything runs **100% locally in your browser** (zero servers, zero accounts, zero data leaving your device). Upload any CSV/JSON, edit cells with **live spreadsheet formulas**, run **one-click cleaning**, visualize **donuts, sparklines & heatmaps**, export runnable **PostgreSQL `CREATE TABLE` + `INSERT INTO` scripts**, and switch roles to test **live PII masking**.
 
 View the [Live Demo](https://kaustubhbendre.github.io/dataflow-studio/).
 
-**This project is open source and free to use.** You can fork, customize, or upload your own CSV/JSON files to profile data quality, run ETL stages, query with SQL, and inspect governance lineage. Please leave a ⭐ if you find it useful!
+**This project is open source and free to use.** Please leave a ⭐ if you find it useful or want to fork it for your own data workflows!
 
 ![DataFlow Studio Preview](assets/dataflow-preview.jpg)
 
-## Features
+## Key Features
 
-- ✅ **Handsontable-Inspired Interactive Data Grid** — Spreadsheet-style inline editing, formula/cell bar (`fx`), column letters (`A, B, C...`), click-to-sort headers, Arrow/Tab/Enter keyboard navigation, `Undo`, Add/Delete row, bottom Excel-style **Sheets Bar**, and live `Sum / Avg / Min / Max` footer
-- ✅ **3 Themes + Aurora Mesh Texture** — Switch seamlessly between **Obsidian** (dark aurora), **Horizon** (royal violet & electric teal), and **Classic Light** with animated ambient mesh orbs, architectural drafting-grid texture, micro-grain overlay, and frosted glass surfaces
-- ✅ **Executive KPI Overview** — Dynamic metrics (total records, weighted quality score, completeness %, primary numeric total), animated category bar charts, and status distributions
-- ✅ **Animated 5-Stage ETL Pipeline DAG** — Interactive `Extract → Quality Gate → Transform & Mask → Load Warehouse → Serve Analytics` run simulation with latency & throughput metrics
-- ✅ **Automated Data Quality & Column Profiler** — 5 live assertions (`Completeness`, `Duplicate Guard`, `PK Uniqueness`, `Schema Contract`, `PII Classification`) plus null %, cardinality, min/max/avg bounds
-- ✅ **One-Click Deduplication** — Cleans exact duplicate rows and immediately refreshes quality scores, charts, and audit logs
-- ✅ **Local CSV / JSON Upload** — Drag-and-drop custom datasets processed 100% inside browser memory (privacy-first)
-- ✅ **Interactive SQL Playground** — Safe client-side query engine supporting `WHERE` (`=`, `!=`, `>`, `<`, `>=`, `<=`, `CONTAINS`), `ORDER BY`, and `LIMIT`, plus governed CSV/JSON export
-- ✅ **Data Lineage & Role-Based PII Masking** — End-to-end table lineage cards and live RBAC toggle (`Admin` / `Data Engineer` / `Analyst`) that redacts email/phone/ID fields across tables & exports
-- ✅ **Immutable Audit Trail** — Chronological event log tracking pipeline runs, deduplications, role switches, SQL queries, uploads, and exports
-- ✅ **Dark, Horizon & Light Themes + Responsive Design** — Clean frosted-glass UI built for desktop, tablet, and mobile with `prefers-reduced-motion` accessibility support
+| Capability | What It Does |
+|---|---|
+| **Handsontable-Style Editable Grid** | Column letters (`A–H`), sticky row numbers (`#`), inline edits, `fx` formula bar, Arrow/Tab/Enter navigation, `Ctrl+Z` Undo, Add/Delete rows, bottom Excel-style **Sheets Bar** |
+| **Safe Formula Engine (Zero `eval()`)** | Live `=SUM(F1:F5)`, `=AVG()`, `=MEDIAN()`, `=MIN()`, `=MAX()`, `=COUNT()`, `=UPPER()`, `=LOWER()`, `=TRIM()`, `=LEN()`, and math like `=F1*1.18` |
+| **Heatmap & Outlier Flags** | One-click conditional formatting shades numeric cells by magnitude and highlights statistical outliers |
+| **Live Animated Canvas Backdrop** | 60fps interactive data-stream constellation with glowing packet pulses, aurora mesh, architectural drafting-grid texture & micro-grain overlay |
+| **3 Theme Presets** | Instant switching between **Obsidian** (dark aurora), **Horizon** (royal violet & teal), and **Light** (crisp paper cobalt) |
+| **Quick Command Palette (`Ctrl+K`)** | Jump to any view, sheet, theme, role, heatmap toggle, cleaner, or export in one keystroke |
+| **Automated Quality & Data Cleaning** | 5 enterprise rules (`Completeness`, `Duplicates`, `PK Uniqueness`, `Schema Contract`, `PII Guard`) + **Auto-Deduplicate**, **Trim Text**, and **Smart Fill Nulls** |
+| **SVG Executive Visualizations** | Dynamic KPI cards, gradient bar charts, **SVG Donut Ring** for status share, and **Record Value Trend Sparkline** with hover tooltips |
+| **SQL Playground & DDL Generator** | Safe local `WHERE` / `ORDER BY` / `LIMIT` query runner + auto-generated PostgreSQL **`CREATE TABLE` + `INSERT INTO`** `.sql` export |
+| **Governance, Lineage & Persistence** | 4-stage table lineage, live **RBAC PII masking** (`Admin` vs `Analyst`/`Engineer`), immutable **Audit Trail**, and `localStorage` auto-save |
 
-## Sample Datasets Included
+## Architecture
 
-1. **E-Commerce Orders Pipeline** (`postgres_prod.public.orders`) — Includes intentional missing emails & duplicate row so recruiters can watch quality checks catch issues and fix them live.
-2. **SaaS Revenue & Churn Mart** (`stripe_api.subscriptions`) — Active MRR, seats, health scores, and renewal risk.
-3. **IT Ops & SLA Incident Stream** (`sentinel_ai.incidents`) — Severity levels, MTTR, team ownership, and SLA compliance.
+```mermaid
+flowchart LR
+  A["Local CSV / JSON / Sample Sheets"] --> B["DataProfiler\n(Types, PII, Rules)"]
+  B --> C["SpreadsheetGrid + FormulaAndOps\n(Edits, Formulas, Heatmap, Cleaning)"]
+  C --> D["ETL Pipeline DAG\n(Extract -> Validate -> Transform -> Load -> Serve)"]
+  D --> E["Executive BI & Exports\n(KPIs, Donut, Sparkline, CSV, JSON, SQL DDL)"]
+  C -.-> F["RBAC Masking + Audit Trail\n+ localStorage"]
+```
+
+## Formula Cheatsheet (Try Inside the `Data Grid` Tab!)
+
+```text
+=SUM(F1:F10)      # Total of numeric range F1 through F10
+=AVG(F1:F10)      # Average of numeric range
+=MEDIAN(F1:F10)   # Median value
+=MIN(F1:F10)      # Minimum value
+=MAX(F1:F10)      # Maximum value
+=COUNT(A1:A10)    # Count non-empty cells
+=F1*0.18          # Compute 18% GST/tax on cell F1
+=UPPER(C1)        # Uppercase text value
+=LEN(A1)          # Character length of cell A1
+```
 
 ## Project Structure
 
 ```text
 dataflow-studio/
-├── index.html                   # App shell & 5 dashboard views
+├── index.html                   # App shell, 6 views & Ctrl+K Command Palette
 ├── css/
-│   └── style.css                # Dark/Light theme, DAG animations, responsive grid
+│   └── style.css                # 3 themes, textures, glass cards, grid & slim scrollbars
 ├── js/
-│   ├── sample-data.js           # 3 realistic enterprise datasets & pipeline stages
+│   ├── canvas-bg.js             # Live 60fps interactive data-stream constellation
+│   ├── sample-data.js           # 3 enterprise datasets & 5-stage DAG definitions
 │   ├── profiler.js              # CSV parser, type/PII inference, quality rules, SQL runner
-│   ├── grid.js                  # Handsontable-style spreadsheet editor & sheets bar
-│   └── app.js                   # Interactive controller, themes, DAG animation & audit log
+│   ├── formulas.js              # Safe formula engine, data cleaners & SQL DDL generator
+│   ├── grid.js                  # Handsontable-style grid, heatmap, undo & sheets bar
+│   └── app.js                   # Controller, SVG charts, Ctrl+K palette, RBAC & localStorage
 ├── assets/
 │   └── dataflow-preview.jpg     # Preview banner
 ├── .github/workflows/pages.yml  # GitHub Pages deployment workflow
@@ -57,21 +81,13 @@ dataflow-studio/
 
 ## Quick Start
 
-No build step or dependencies required — just clone and open `index.html`:
+No build step or npm install required:
 
 ```bash
 git clone https://github.com/kaustubhbendre/dataflow-studio.git
 cd dataflow-studio
 # Open index.html in any modern browser
 ```
-
-## Why Recruiters Notice This Project
-
-Modern data teams evaluate candidates on whether they understand the **full data lifecycle**, not just charts. DataFlow Studio demonstrates:
-- **Pipeline Orchestration & SLA Awareness** (5-stage DAG, throughput, schedule contracts)
-- **Data Quality & Observability** (automated assertions, profiling, deduplication)
-- **Governance & Privacy-by-Design** (table lineage, RBAC PII masking, audit logging, zero-egress client processing)
-- **Clean Modular JavaScript & SQL** (zero external bloat, readable human-friendly code)
 
 ## Author
 

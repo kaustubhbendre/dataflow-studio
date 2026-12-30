@@ -60,13 +60,50 @@
     theme: "obsidian",
   };
 
-  Object.keys(SAMPLE_DATASETS).forEach((key) => {
-    const src = SAMPLE_DATASETS[key];
-    state.datasets[key] = {
-      ...src,
-      rows: src.rows.map((r) => ({ ...r })),
-    };
-  });
+  const STORAGE_KEY = "dataflow_studio_state_v1";
+
+  function cloneSampleDatasets() {
+    const out = {};
+    Object.keys(SAMPLE_DATASETS).forEach((key) => {
+      const src = SAMPLE_DATASETS[key];
+      out[key] = { ...src, rows: src.rows.map((r) => ({ ...r })) };
+    });
+    return out;
+  }
+
+  function loadPersistedState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+
+  function saveState() {
+    try {
+      const payload = {
+        theme: state.theme,
+        role: state.role,
+        activeDatasetId: state.activeDatasetId,
+        datasets: state.datasets,
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore quota or private-mode errors cleanly.
+    }
+  }
+
+  const saved = loadPersistedState();
+  state.datasets = saved && saved.datasets && Object.keys(saved.datasets).length
+    ? saved.datasets
+    : cloneSampleDatasets();
+  if (saved && saved.theme && THEMES.includes(saved.theme)) state.theme = saved.theme;
+  if (saved && saved.role && ROLE_LABELS[saved.role]) state.role = saved.role;
+  if (saved && saved.activeDatasetId && state.datasets[saved.activeDatasetId]) {
+    state.activeDatasetId = saved.activeDatasetId;
+  }
 
   // ── DOM helpers ────────────────────────────────────────────────────────────
   const $ = (id) => document.getElementById(id);
@@ -269,7 +306,7 @@
       renderBarList($("primaryBarChart"), pct, false, "%");
     }
 
-    // Chart 2: status / workflow breakdown
+    // Chart 2: interactive SVG Donut Ring for status / workflow breakdown
     const statusCol =
       profile.columns.find((c) => /status|severity|sla_met/i.test(c.name))?.name ||
       profile.categoryCols[1] ||
@@ -281,14 +318,132 @@
         const k = String(r[statusCol] || "Unknown");
         counts[k] = (counts[k] || 0) + 1;
       });
-      renderBarList($("statusBarChart"), counts, false, "row-plural");
+      renderDonutChart($("statusDonutWrap"), counts);
     } else {
       $("chartStatusTitle").textContent = "Completeness Summary";
-      renderBarList($("statusBarChart"), { Populated: profile.totalCells - profile.nullCells, Missing: profile.nullCells }, false, " cells");
+      renderDonutChart($("statusDonutWrap"), {
+        Populated: profile.totalCells - profile.nullCells,
+        Missing: profile.nullCells,
+      });
     }
+
+    // Trend Sparkline for primary numeric column
+    renderSparkline($("sparklineWrap"), ds.rows, primaryNum, profile);
 
     $("previewMeta").textContent = `Showing first 8 of ${ds.rows.length} rows • Role: ${ROLE_LABELS[state.role]}`;
     renderDataTable($("overviewTableWrap"), ds.rows, profile, 8);
+  }
+
+  function renderDonutChart(container, mapObj) {
+    if (!container) return;
+    const palette = ["#10b981", "#22d3ee", "#6366f1", "#f59e0b", "#f43f5e", "#a855f7"];
+    const entries = Object.entries(mapObj).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const total = Math.max(1, entries.reduce((sum, [, v]) => sum + v, 0));
+    const r = 54;
+    const c = 2 * Math.PI * r;
+    let offset = 0;
+
+    const circles = entries
+      .map(([label, val], idx) => {
+        const frac = val / total;
+        const dash = frac * c;
+        const color = palette[idx % palette.length];
+        const seg = `<circle class="donut-seg" cx="76" cy="76" r="${r}" fill="none" stroke="${color}" stroke-width="18"
+          stroke-dasharray="${dash.toFixed(2)} ${c.toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}"
+          transform="rotate(-90 76 76)"><title>${escapeHtml(label)}: ${val} (${(frac * 100).toFixed(1)}%)</title></circle>`;
+        offset += dash;
+        return seg;
+      })
+      .join("");
+
+    const legend = entries
+      .map(([label, val], idx) => {
+        const pct = ((val / total) * 100).toFixed(0);
+        const unit = val === 1 ? "row" : "rows";
+        return `
+          <div class="legend-row">
+            <span class="legend-left"><span class="legend-dot" style="background:${palette[idx % palette.length]}"></span>${escapeHtml(label)}</span>
+            <span class="mono small"><strong>${val}</strong> <span class="muted tiny">${unit} (${pct}%)</span></span>
+          </div>`;
+      })
+      .join("");
+
+    container.innerHTML = `
+      <div class="donut-wrap">
+        <svg class="donut-svg" viewBox="0 0 152 152" role="img" aria-label="Distribution donut chart">
+          <circle cx="76" cy="76" r="${r}" fill="none" stroke="rgba(148,163,184,0.14)" stroke-width="18" />
+          ${circles}
+          <text x="76" y="73" text-anchor="middle" fill="var(--text)" font-size="22" font-weight="800">${total}</text>
+          <text x="76" y="92" text-anchor="middle" fill="var(--muted)" font-size="10" font-weight="600">RECORDS</text>
+        </svg>
+        <div class="donut-legend">${legend}</div>
+      </div>
+    `;
+  }
+
+  function renderSparkline(container, rows, colName, profile) {
+    if (!container) return;
+    if (!colName) {
+      $("sparkTitle").textContent = "Dataset Record Trend";
+      $("sparkStatsPill").textContent = `${rows.length} rows`;
+      container.innerHTML = `<p class="tiny muted">No numeric column found for trend sparkline.</p>`;
+      return;
+    }
+    const vals = rows.map((r) => Number(r[colName])).filter((n) => !isNaN(n));
+    if (vals.length < 2) {
+      container.innerHTML = `<p class="tiny muted">Need at least 2 numeric points to draw sparkline.</p>`;
+      return;
+    }
+    const stats = profile.columns.find((c) => c.name === colName)?.stats;
+    $("sparkTitle").textContent = `${titleCase(colName)} Trend Across Records`;
+    $("sparkStatsPill").textContent = stats
+      ? `Avg ${formatNumber(stats.avg)} · Peak ${formatNumber(stats.max)}`
+      : `${vals.length} pts`;
+
+    const w = 960;
+    const h = 92;
+    const padX = 12;
+    const padY = 12;
+    const min = Math.min(...vals);
+    const max = Math.max(...vals);
+    const range = Math.max(1, max - min);
+
+    const pts = vals.map((v, i) => {
+      const x = padX + (i / (vals.length - 1)) * (w - padX * 2);
+      const y = h - padY - ((v - min) / range) * (h - padY * 2);
+      return [x, y, v];
+    });
+    const linePath = pts.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+    const areaPath = `${linePath} L${pts[pts.length - 1][0].toFixed(1)},${h} L${pts[0][0].toFixed(1)},${h} Z`;
+    const dots = pts
+      .map(([x, y, v], i) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4" fill="var(--cyan)"><title>Row ${i + 1}: ${formatNumber(v)}</title></circle>`)
+      .join("");
+
+    container.innerHTML = `
+      <svg class="sparkline-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Numeric trend sparkline">
+        <defs>
+          <linearGradient id="sparkAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.34" />
+            <stop offset="100%" stop-color="#6366f1" stop-opacity="0.02" />
+          </linearGradient>
+        </defs>
+        <path d="${areaPath}" fill="url(#sparkAreaGrad)" />
+        <path d="${linePath}" fill="none" stroke="url(#sparkStroke)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" />
+        <defs>
+          <linearGradient id="sparkStroke" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#6366f1" />
+            <stop offset="50%" stop-color="#22d3ee" />
+            <stop offset="100%" stop-color="#10b981" />
+          </linearGradient>
+        </defs>
+        ${dots}
+      </svg>
+      <div class="sparkline-meta">
+        <span>Min: <strong>${formatNumber(min)}</strong></span>
+        <span>Data points: <strong>${vals.length}</strong></span>
+        <span>Max: <strong>${formatNumber(max)}</strong></span>
+      </div>
+    `;
   }
 
   function renderBarList(container, mapObj, compactNum, suffix = "") {
@@ -713,6 +868,119 @@
   }
 
   // ── Theme Switcher (Obsidian · Horizon · Light) ────────────────────────────
+  function handleTrimStandardize() {
+    if (typeof FormulaAndOps === "undefined") return;
+    const ds = activeDataset();
+    const res = FormulaAndOps.trimStandardize(ds.rows);
+    if (!res.changed) {
+      toast("Text columns are already clean — no extra whitespace found.");
+      return;
+    }
+    ds.rows = res.rows;
+    logAudit("CLEAN_TRIM", `Trimmed & standardized ${res.changed} text cell(s).`, "OK");
+    toast(`Cleaned ${res.changed} text cell(s)!`);
+    refreshAll();
+  }
+
+  function handleImputeNulls() {
+    if (typeof FormulaAndOps === "undefined") return;
+    const ds = activeDataset();
+    const res = FormulaAndOps.imputeNulls(ds.rows, getActiveProfile());
+    if (!res.filled) {
+      toast("No missing/NULL cells found — completeness is already 100%!");
+      return;
+    }
+    ds.rows = res.rows;
+    logAudit("IMPUTE_NULLS", `Filled ${res.filled} missing cell(s) using mean / safe defaults.`, "OK");
+    toast(`Filled ${res.filled} missing cell(s) — completeness updated!`);
+    refreshAll();
+  }
+
+  function handleResetDemo() {
+    state.datasets = cloneSampleDatasets();
+    state.activeDatasetId = "ecommerce";
+    $("datasetSelect").value = "ecommerce";
+    if (typeof SpreadsheetGrid !== "undefined") SpreadsheetGrid.resetForDataset();
+    try { localStorage.removeItem(STORAGE_KEY); } catch {}
+    logAudit("DEMO_RESET", "Restored original sample datasets.", "INFO");
+    toast("Restored original demo datasets.");
+    refreshAll(true);
+  }
+
+  function exportSqlScriptFile(rowsInput) {
+    if (typeof FormulaAndOps === "undefined") return;
+    const ds = activeDataset();
+    const profile = getActiveProfile();
+    const masked = maskRowsForRole(rowsInput || ds.rows, profile);
+    const sql = FormulaAndOps.generateSqlScript(ds.id, masked, profile);
+    const filename = `${ds.id}-schema-and-data.sql`;
+    downloadFile(sql, filename, "text/sql;charset=utf-8;");
+    logAudit("EXPORT_SQL", `Exported DDL + ${masked.length} INSERT statement(s) as ${filename}.`, "OK");
+    toast(`Downloaded ${filename}`);
+  }
+
+  // ── Command Palette (Ctrl+K) ───────────────────────────────────────────────
+  function buildCommands() {
+    return [
+      { group: "Navigate", label: "Go to Overview Dashboard", run: () => switchView("overview") },
+      { group: "Navigate", label: "Go to Interactive Data Grid (Excel-style)", run: () => switchView("grid") },
+      { group: "Navigate", label: "Go to ETL Workflows & Upload", run: () => switchView("workflows") },
+      { group: "Navigate", label: "Go to Data Quality & Profiler", run: () => switchView("quality") },
+      { group: "Navigate", label: "Go to SQL Playground & DDL", run: () => switchView("sql") },
+      { group: "Navigate", label: "Go to Governance & Lineage", run: () => switchView("governance") },
+      { group: "Actions", label: "Run 5-Stage ETL Pipeline DAG", run: () => runPipelineSimulation() },
+      { group: "Actions", label: "Toggle Heatmap Formatting in Data Grid", run: () => { switchView("grid"); SpreadsheetGrid.toggleHeatmap(); refreshAll(false); } },
+      { group: "Actions", label: "Auto-Deduplicate Active Dataset", run: () => handleDeduplicate() },
+      { group: "Actions", label: "Fill Missing / NULL Cells (Smart Impute)", run: () => handleImputeNulls() },
+      { group: "Actions", label: "Download Runnable SQL Schema + INSERTs (.sql)", run: () => exportSqlScriptFile(activeDataset().rows) },
+      { group: "Themes", label: "Switch Theme → Obsidian Aurora (Dark)", run: () => applyTheme("obsidian") },
+      { group: "Themes", label: "Switch Theme → Horizon (Violet & Teal)", run: () => applyTheme("horizon") },
+      { group: "Themes", label: "Switch Theme → Classic Light", run: () => applyTheme("light") },
+      { group: "Security", label: "Switch Role → Admin (Full PII Access)", run: () => setRole("admin") },
+      { group: "Security", label: "Switch Role → Analyst (PII Masked)", run: () => setRole("analyst") },
+      { group: "Data", label: "Switch Sheet → E-Commerce Orders", run: () => { $("datasetSelect").value = "ecommerce"; $("datasetSelect").dispatchEvent(new Event("change")); } },
+      { group: "Data", label: "Switch Sheet → SaaS Revenue & Churn", run: () => { $("datasetSelect").value = "saas"; $("datasetSelect").dispatchEvent(new Event("change")); } },
+      { group: "Data", label: "Switch Sheet → IT Ops & SLA Incidents", run: () => { $("datasetSelect").value = "support"; $("datasetSelect").dispatchEvent(new Event("change")); } },
+    ];
+  }
+
+  function openCmdPalette() {
+    const backdrop = $("cmdPalette");
+    const input = $("cmdSearchInput");
+    backdrop.classList.remove("hidden");
+    input.value = "";
+    renderCmdList("");
+    setTimeout(() => input.focus(), 10);
+  }
+
+  function closeCmdPalette() {
+    $("cmdPalette").classList.add("hidden");
+  }
+
+  function renderCmdList(query) {
+    const q = query.trim().toLowerCase();
+    const list = buildCommands().filter(
+      (c) => !q || c.label.toLowerCase().includes(q) || c.group.toLowerCase().includes(q)
+    );
+    const wrap = $("cmdList");
+    if (!list.length) {
+      wrap.innerHTML = `<p class="muted small" style="padding:14px">No matching commands found.</p>`;
+      return;
+    }
+    wrap.innerHTML = list
+      .map(
+        (c, i) =>
+          `<button class="cmd-item ${i === 0 ? "selected" : ""}" data-cmd-idx="${i}" type="button"><span>${escapeHtml(c.label)}</span><span class="cmd-group">${escapeHtml(c.group)}</span></button>`
+      )
+      .join("");
+    wrap.querySelectorAll(".cmd-item").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        closeCmdPalette();
+        list[Number(btn.dataset.cmdIdx)].run();
+      });
+    });
+  }
+
   function applyTheme(themeId) {
     if (!THEMES.includes(themeId)) return;
     state.theme = themeId;
@@ -722,6 +990,7 @@
     document.querySelectorAll(".swatch-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.setTheme === themeId);
     });
+    saveState();
   }
 
   // ── Render: Interactive Spreadsheet Grid ───────────────────────────────────
@@ -735,6 +1004,7 @@
       role: state.role,
       allDatasets: state.datasets,
       activeId: state.activeDatasetId,
+      theme: state.theme,
       hooks: {
         isPiiColumn: (name, p) => shouldMaskColumn(name, p),
         maskValue: (val) => DataProfiler.maskValue(val),
@@ -755,6 +1025,7 @@
           logAudit("EXPORT_CSV", `Exported ${masked.length} row(s) from Data Grid (${state.role}).`, "OK");
           toast(`Exported ${filename}`);
         },
+        exportSql: (rowsToExport) => exportSqlScriptFile(rowsToExport),
         switchDataset: (datasetId) => {
           if (!state.datasets[datasetId]) return;
           state.activeDatasetId = datasetId;
@@ -781,7 +1052,11 @@
     renderSqlPresets(profile);
     if (resetSql) $("sqlInput").value = "SELECT * FROM dataset LIMIT 25;";
     runSqlQuery(false);
+    if ($("ddlPreview") && typeof FormulaAndOps !== "undefined") {
+      $("ddlPreview").textContent = FormulaAndOps.generateCreateTable(activeDataset().id, profile);
+    }
     renderGovernance(profile);
+    saveState();
   }
 
   function setRole(newRole) {
@@ -826,10 +1101,40 @@
 
     $("quickRunBtn").addEventListener("click", runPipelineSimulation);
     $("runPipelineBtn").addEventListener("click", runPipelineSimulation);
+    $("trimBtn")?.addEventListener("click", handleTrimStandardize);
+    $("imputeBtn")?.addEventListener("click", handleImputeNulls);
     $("dedupeBtn").addEventListener("click", handleDeduplicate);
+    $("resetDemoBtn")?.addEventListener("click", handleResetDemo);
     $("qualityDedupeBtn").addEventListener("click", handleDeduplicate);
     $("jumpToGridBtn")?.addEventListener("click", () => switchView("grid"));
     $("jumpToSqlBtn").addEventListener("click", () => switchView("sql"));
+
+    $("copyDdlBtn")?.addEventListener("click", async () => {
+      const txt = $("ddlPreview")?.textContent || "";
+      try {
+        await navigator.clipboard.writeText(txt);
+        toast("Copied CREATE TABLE DDL to clipboard!");
+      } catch {
+        toast("Select text inside the DDL box to copy.");
+      }
+    });
+    $("exportSqlScriptBtn")?.addEventListener("click", () => exportSqlScriptFile(state.lastQueryRows.length ? state.lastQueryRows : activeDataset().rows));
+
+    // Command Palette (Ctrl+K / Cmd+K)
+    $("cmdOpenBtn")?.addEventListener("click", openCmdPalette);
+    $("cmdSearchInput")?.addEventListener("input", (e) => renderCmdList(e.target.value));
+    $("cmdPalette")?.addEventListener("click", (e) => {
+      if (e.target === $("cmdPalette")) closeCmdPalette();
+    });
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if ($("cmdPalette").classList.contains("hidden")) openCmdPalette();
+        else closeCmdPalette();
+      } else if (e.key === "Escape" && !$("cmdPalette").classList.contains("hidden")) {
+        closeCmdPalette();
+      }
+    });
 
     $("runSqlBtn").addEventListener("click", () => runSqlQuery(true));
     $("resetSqlBtn").addEventListener("click", () => {
@@ -877,7 +1182,19 @@
       handleUploadedFile(e.dataTransfer.files[0]);
     });
 
-    applyTheme("obsidian");
+    // Sync persisted dataset/role options on load
+    const sel = $("datasetSelect");
+    Object.values(state.datasets).forEach((ds) => {
+      if (![...sel.options].some((o) => o.value === ds.id)) {
+        const opt = document.createElement("option");
+        opt.value = ds.id;
+        opt.textContent = `Uploaded: ${ds.name}`;
+        sel.appendChild(opt);
+      }
+    });
+    sel.value = state.activeDatasetId;
+    $("roleSelect").value = state.role;
+    applyTheme(state.theme);
     logAudit("SESSION_INIT", "Initialized DataFlow Studio local workspace.", "INFO");
     refreshAll(true);
   }
